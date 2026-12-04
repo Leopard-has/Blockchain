@@ -1,15 +1,15 @@
 """
-core/block.py - Struktur Block, Genesis Block, hashing header, dan authority signature.
+core/block.py - Struktur Block, Genesis Block, hashing header, PoW & authority check.
 
-Setiap blok menyimpan:
-  index, timestamp, transactions, metadata (validator_node, validator_public_key,
-  authority_signature, difficulty, mining_time_sec), previous_hash, nonce, hash.
+Mendukung fungsi langsung (kompatibel CP1) maupun wrapper kelas `Block` (CP2).
 """
+import copy
 import hashlib
 
 from core.crypto import canonical, sign_data, verify_signature
 
 GENESIS_TIMESTAMP = 1758500000.0
+FIELD_BLOK_WAJIB = ("index", "timestamp", "transactions", "metadata", "previous_hash", "nonce", "hash")
 
 
 def core_metadata_blok(blok):
@@ -89,9 +89,44 @@ def verifikasi_authority_blok(blok, validator_whitelist):
     sig = meta.get("authority_signature", "")
 
     if node_id not in validator_whitelist:
-        return False, f"validator '{node_id}' tidak terdaftar di whitelist konsorsium"
+        return False, f"INVALID AUTHORITY: validator '{node_id}' tidak terdaftar di whitelist"
     if pub_key != validator_whitelist[node_id]:
-        return False, f"public key validator '{node_id}' tidak cocok dengan whitelist"
+        return False, f"INVALID AUTHORITY: public key validator '{node_id}' tidak cocok"
     if not verify_signature(pub_key, core_metadata_blok(blok), sig):
-        return False, f"authority_signature validator '{node_id}' tidak valid"
+        return False, f"INVALID AUTHORITY: authority_signature '{node_id}' tidak valid"
     return True, "authority validator valid"
+
+
+def verifikasi_pow_blok(blok, min_difficulty=1):
+    """Pastikan hash blok cocok dengan isinya dan memenuhi target difficulty PoW."""
+    if not isinstance(blok, dict) or any(k not in blok for k in FIELD_BLOK_WAJIB):
+        return False, "struktur blok tidak lengkap"
+    dihitung = hitung_hash(blok)
+    if dihitung != blok["hash"]:
+        return False, "hash blok tidak cocok dengan isi blok"
+    diff = int(blok.get("metadata", {}).get("difficulty", 0))
+    if diff < min_difficulty:
+        return False, f"INVALID POW: difficulty blok ({diff}) di bawah syarat minimum ({min_difficulty})"
+    prefix = "0" * diff
+    if not blok["hash"].startswith(prefix):
+        return False, f"INVALID POW: hash '{blok['hash'][:16]}...' tidak diawali '{prefix}'"
+    return True, "proof of work valid"
+
+
+class Block:
+    """Wrapper ringan untuk objek blok MBG."""
+
+    def __init__(self, data):
+        self.data = copy.deepcopy(data)
+
+    def to_dict(self):
+        return copy.deepcopy(self.data)
+
+    def compute_hash(self, nonce=None):
+        return hitung_hash(self.data, nonce=nonce)
+
+    def has_valid_pow(self, min_difficulty=1):
+        return verifikasi_pow_blok(self.data, min_difficulty=min_difficulty)
+
+    def has_valid_authority(self, validator_whitelist):
+        return verifikasi_authority_blok(self.data, validator_whitelist)

@@ -1,0 +1,8 @@
+SURAT JALAN PENGIRIMAN PROGRAM MBG (INDIKASI MARK-UP)
+Batch        : BATCH-PALU-002
+Pemasok      : SUPPLIER-PALU (CV Pangan Sejahtera)
+Tujuan       : SPPG-01-PALU
+Komoditas    : Beras Medium
+Kuantitas    : 50.0 kg
+Harga Satuan : Rp16.500 / kg (Di atas HET Rp13.500 + 15%)
+Bukti Foto   : nota_beras_markup.jpg [terverifikasi]

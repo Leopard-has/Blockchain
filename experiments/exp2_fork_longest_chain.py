@@ -89,22 +89,22 @@ def main():
         priv, pub = buat_keypair()
 
         # 1. NODE-BGN menambang 1 blok (rantai pendek: 2 blok termasuk genesis)
-        print("\n[1] NODE-BGN menambang 1 blok (cabang A) ...")
+        print("\n[1] NODE-BGN menambang 1 blok (cabang A, tanpa broadcast) ...")
         tx_a1 = buat_tx_cepat("tx_fork_bgn_1", priv, pub, "Beras Medium", 100.0, 13500)
-        requests.post(f"{bgn}/transactions/new", json=tx_a1, timeout=5)
-        m_bgn = requests.post(f"{bgn}/mine", json={}, timeout=30).json()
+        requests.post(f"{bgn}/transactions/new", json={"transaction": tx_a1, "broadcast": False}, timeout=5)
+        m_bgn = requests.post(f"{bgn}/mine", json={"broadcast": False}, timeout=30).json()
         print(f"  NODE-BGN     Blok #{m_bgn['block']['index']} hash = {m_bgn['block']['hash']}")
 
         # 2. NODE-AUDITOR menambang 2 blok berbeda (cabang B: 3 blok termasuk genesis)
-        print("\n[2] NODE-AUDITOR menambang 2 blok berbeda (cabang B) ...")
+        print("\n[2] NODE-AUDITOR menambang 2 blok berbeda (cabang B, tanpa broadcast) ...")
         tx_b1 = buat_tx_cepat("tx_fork_aud_1", priv, pub, "Telur Ayam Ras", 40.0, 29000)
-        requests.post(f"{auditor}/transactions/new", json=tx_b1, timeout=5)
-        m_aud1 = requests.post(f"{auditor}/mine", json={}, timeout=30).json()
+        requests.post(f"{auditor}/transactions/new", json={"transaction": tx_b1, "broadcast": False}, timeout=5)
+        m_aud1 = requests.post(f"{auditor}/mine", json={"broadcast": False}, timeout=30).json()
         print(f"  NODE-AUDITOR Blok #{m_aud1['block']['index']} hash = {m_aud1['block']['hash']}")
 
         tx_b2 = buat_tx_cepat("tx_fork_aud_2", priv, pub, "Daging Ayam Ras", 25.0, 38000)
-        requests.post(f"{auditor}/transactions/new", json=tx_b2, timeout=5)
-        m_aud2 = requests.post(f"{auditor}/mine", json={}, timeout=30).json()
+        requests.post(f"{auditor}/transactions/new", json={"transaction": tx_b2, "broadcast": False}, timeout=5)
+        m_aud2 = requests.post(f"{auditor}/mine", json={"broadcast": False}, timeout=30).json()
         print(f"  NODE-AUDITOR Blok #{m_aud2['block']['index']} hash = {m_aud2['block']['hash']}")
 
         # 3. Tunjukkan terjadinya FORK sebelum resolve

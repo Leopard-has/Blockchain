@@ -1,32 +1,43 @@
-# Blockchain Transparansi Pengadaan MBG — Branch `cp1` (CM1 & CM2)
+# Blockchain Transparansi Pengadaan MBG — Branch `cp2` (CM3 Lengkap & Siap Tugas Besar)
 
-Branch `cp1` berisi seluruh deliverables **Checkpoint 1** untuk **Case Method 1** (desain & demo Praktikum 1 domain MBG) dan **Case Method 2** (simulasi SHA-256/Avalanche, jaringan 3 node Docker Compose, dan 3 eksperimen wajib).
+Prototipe lengkap **Blockchain Transparansi Pengadaan Bahan Pangan Program MBG (Makan Bergizi Gratis)** yang dibangun **100% from scratch** dengan Python 3 (`hashlib`, `json`, `ecdsa`, `flask`, `requests`, `pytest`) — tanpa Ethereum, EVM, Solidity, Web3.py, Hyperledger, atau pustaka blockchain pihak ketiga.
 
-Dibangun **100% from scratch** menggunakan Python 3 + `ecdsa` + `flask` + `requests` (tanpa Ethereum, EVM, Solidity, Web3.py, atau pustaka blockchain pihak ketiga).
+Branch `cp2` mempertahankan seluruh skrip Praktikum 1 (`praktikum1/`) dan eksperimen CM2 (`experiments/`) dari `cp1`, sekaligus melengkapi seluruh 8 fitur inti CM3, 11+1 Checkpoint demo, CLI Auditor, penyimpanan off-chain & persistensi ledger, suite pengujian `pytest`, serta Web Explorer read-only (`/explorer`).
 
-## Struktur Direktori (`cp1`)
+## Struktur Direktori (`cp2`)
 
 ```text
 .
 ├── core/
-│   ├── crypto.py              # SHA-256 string/obj/file & ECDSA keygen/sign/verify
-│   ├── block.py               # Struktur Block, Genesis, hashing header, authority signature
-│   └── blockchain.py          # Blockchain MBG, evaluasi HET & selisih, PoW, validasi, longest-chain
+│   ├── crypto.py              # SHA-256 string/obj/file, ECDSA keygen, sign/verify, alamat MBG-...
+│   ├── wallet.py              # Wallet aktor (SUPPLIER/SPPG) & IdentityRegistry konsorsium
+│   ├── transaction.py         # Struktur & validasi transaksi dua tahap (SHIPPED / RECEIVED)
+│   ├── domain_rules.py        # DomainValidator MBG: cek HET (ANOMALY_PRICE) & selisih (DISCREPANCY)
+│   ├── block.py               # Struktur Block, Genesis, hashing header, PoW & authority check
+│   ├── mempool.py             # TransactionPool (add, list, clear mined tx)
+│   └── blockchain.py          # Blockchain lengkap: Authority-Gated PoW, tamper detection, longest-chain
 ├── network/
-│   └── node_server.py         # REST API Flask untuk 3 node konsorsium
+│   ├── node_server.py         # Full REST API Flask (0.0.0.0) + broadcast + /explorer
+│   └── sync_client.py         # Helper HTTP client untuk broadcast, sync & uji lintas laptop
 ├── storage/
-│   ├── het_reference.json     # Referensi HET 6 komoditas bahan pangan MBG
-│   └── sample_docs/           # File sampel nota untuk uji doc_hash off-chain
-├── praktikum1/
-│   └── demo_cm1_mbg.py        # Demo Praktikum 1 (CM1): SHIPPED/RECEIVED & deteksi manipulasi
-├── experiments/
-│   ├── exp0_hashing_avalanche.py  # Simulasi deterministik, one-way, avalanche 1 karakter
-│   ├── exp1_mbg_transactions.py   # Eksperimen 1 CM2: transaksi normal, ANOMALY_PRICE, DISCREPANCY
-│   ├── exp2_fork_longest_chain.py # Eksperimen 2 CM2: fork & resolusi longest-chain pada 3 node
-│   └── exp3_difficulty_bench.py   # Eksperimen 3 CM2: benchmark difficulty 0000 vs 00000
-├── docs/
-│   ├── CM1_OUTLINE_NOTES.md
-│   └── CM2_EXPERIMENT_GUIDE.md
+│   ├── het_reference.json     # Referensi HET 6 komoditas pangan MBG
+│   ├── offchain_store.py      # Replikasi bukti off-chain ke BGN & Auditor + verify_doc()
+│   ├── persistence.py         # Simpan/muat ledger JSON lokal per node
+│   ├── offchain_docs/         # Dokumen nota pengiriman & berita acara terima
+│   └── sample_docs/           # Dokumen sampel dari CP1
+├── cli/
+│   ├── demo_cli.py            # CLI Interaktif (menu 1-12) & Otomatis (--run-all) + LAN (--lan-peer)
+│   └── audit_cli.py           # CLI Auditor: cek ANOMALY_PRICE, DISCREPANCY & verifikasi doc_hash
+├── web/
+│   └── explorer.html          # Read-only Web Explorer ringan (dilayani di GET /explorer)
+├── tests/
+│   ├── test_crypto_tx.py
+│   ├── test_domain_mbg.py
+│   ├── test_blockchain_pow.py
+│   └── test_network_sync.py
+├── praktikum1/                # Dipertahankan dari cp1 (CM1)
+├── experiments/               # Dipertahankan dari cp1 (CM2)
+├── docs/                      # Catatan outline CM1 & panduan CM2
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
@@ -43,40 +54,95 @@ pip install -r requirements.txt
 
 ## Cara Menjalankan
 
-### 1. Demo Praktikum 1 (CM1)
+### 1. Jalankan Pengujian Otomatis (`pytest`)
 ```bash
-python praktikum1/demo_cm1_mbg.py
+pytest -v
 ```
 
-### 2. Eksperimen CM2 (Mode Lokal Langsung)
-```bash
-python experiments/exp0_hashing_avalanche.py
-python experiments/exp1_mbg_transactions.py
-python experiments/exp2_fork_longest_chain.py
-python experiments/exp3_difficulty_bench.py
-```
+### 2. Demo 11+1 Checkpoint CM3 (`cli/demo_cli.py`)
+- **Mode Otomatis (paling cepat, langsung menyalakan 3 node lokal):**
+  ```bash
+  python cli/demo_cli.py --run-all
+  ```
+- **Mode Interaktif (menu `[1]`–`[12]` untuk demo satu per satu di depan dosen):**
+  ```bash
+  python cli/demo_cli.py
+  ```
+- **Terhadap 3 node yang sudah berjalan (terminal terpisah atau Docker Compose):**
+  ```bash
+  python cli/demo_cli.py --run-all --nodes http://127.0.0.1:5001 http://127.0.0.1:5002 http://127.0.0.1:5003
+  ```
 
-### 3. Jaringan 3 Node dengan Docker Compose
+### 3. Menjalankan 3 Node Lokal di Terminal Terpisah
+```bash
+# Terminal 1 - NODE-BGN
+python -m network.node_server --node-id NODE-BGN --port 5001 --peers http://127.0.0.1:5002,http://127.0.0.1:5003
+
+# Terminal 2 - NODE-AUDITOR
+python -m network.node_server --node-id NODE-AUDITOR --port 5002 --peers http://127.0.0.1:5001,http://127.0.0.1:5003
+
+# Terminal 3 - NODE-DAERAH
+python -m network.node_server --node-id NODE-DAERAH --port 5003 --peers http://127.0.0.1:5001,http://127.0.0.1:5002
+```
+Tambahkan `--persist` bila ingin ledger otomatis tersimpan di `storage/ledgers/<node_id>.json`.
+
+### 4. Menjalankan 3 Node dengan Docker Compose & Web Explorer
 ```bash
 docker compose up --build -d
-curl http://127.0.0.1:5001/health
-curl http://127.0.0.1:5002/health
-curl http://127.0.0.1:5003/health
 ```
+Buka Web Explorer read-only di browser:
+- `http://127.0.0.1:5001/explorer` (`NODE-BGN`)
+- `http://127.0.0.1:5002/explorer` (`NODE-AUDITOR`)
+- `http://127.0.0.1:5003/explorer` (`NODE-DAERAH`)
 
-Jalankan eksperimen 1 & 2 terhadap container Docker:
+### 5. CLI Auditor (`cli/audit_cli.py`)
 ```bash
-python experiments/exp1_mbg_transactions.py --nodes http://127.0.0.1:5001 http://127.0.0.1:5002 http://127.0.0.1:5003
-python experiments/exp2_fork_longest_chain.py --nodes http://127.0.0.1:5001 http://127.0.0.1:5002 http://127.0.0.1:5003
+# Mode simulasi mandiri (uji ANOMALY_PRICE, DISCREPANCY, & doc_hash asli vs diubah)
+python cli/audit_cli.py --demo
+
+# Audit terhadap node aktif
+python cli/audit_cli.py --node http://127.0.0.1:5002
+python cli/audit_cli.py --node http://127.0.0.1:5002 --verify-tx <TX_ID> --file storage/offchain_docs/nota_beras_batch001.txt
 ```
 
-### 4. Endpoint REST API (`network/node_server.py`)
-- `GET /health` — status node, jumlah blok, pool, peers
-- `GET /chain` — seluruh rantai blok
-- `GET /pool` — transaksi pending di pool
-- `POST /transactions/new` — kirim transaksi MBG bertanda tangan
-- `POST /mine` — tambang blok baru dengan PoW
-- `POST /nodes/register` — daftarkan URL peer
-- `GET /nodes/resolve` — sinkronisasi rantai dengan *longest-chain rule*
-- `GET /validate` — validasi integritas seluruh rantai
-- `POST /config/difficulty` — ubah tingkat kesulitan PoW
+### 6. Bonus Checkpoint #12 — Setup Lintas 2 Laptop (LAN / Hotspot)
+1. Hubungkan **Laptop A** dan **Laptop B** ke jaringan Wi-Fi / hotspot HP yang sama.
+2. Cek IP LAN masing-masing (Linux/macOS: `ip addr` / `ifconfig`, Windows: `ipconfig`). Misal:
+   - Laptop A: `192.168.1.10`
+   - Laptop B: `192.168.1.15`
+3. Pastikan firewall mengizinkan koneksi masuk pada port `5001`–`5003` (misal Linux `sudo ufw allow 5001:5003/tcp`, atau Windows Defender Firewall -> Allow Python / port TCP `5001-5003`).
+4. Jalankan `NODE-BGN` di **Laptop A** (bind `0.0.0.0`):
+   ```bash
+   python -m network.node_server --node-id NODE-BGN --host 0.0.0.0 --port 5001 \
+     --self-url http://192.168.1.10:5001 --peers http://192.168.1.15:5003
+   ```
+5. Jalankan `NODE-DAERAH` di **Laptop B** (bind `0.0.0.0`):
+   ```bash
+   python -m network.node_server --node-id NODE-DAERAH --host 0.0.0.0 --port 5003 \
+     --self-url http://192.168.1.15:5003 --peers http://192.168.1.10:5001
+   ```
+6. Dari **Laptop A**, jalankan perintah pengujian Checkpoint #12:
+   ```bash
+   python cli/demo_cli.py --local-node http://192.168.1.10:5001 --lan-peer http://192.168.1.15:5003
+   ```
+   Perintah ini otomatis mendaftarkan peer, mengirim transaksi MBG, menambang blok di Laptop A, dan memverifikasi bahwa panjang rantai & hash blok terakhir di Laptop B identik secara real-time.
+
+## Daftar Lengkap Endpoint REST API (`network/node_server.py`)
+
+| Method | Endpoint | Fungsi |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Status node, role, jumlah blok, jumlah pending tx, daftar peer |
+| `POST` | `/identities/register` | Registrasi `public_key`, `address`, `role`, `name` aktor |
+| `POST` | `/transactions/new` | Terima transaksi bertanda tangan, verifikasi ECDSA & HET/selisih, masuk pool, opsional broadcast |
+| `GET` | `/pool` | Daftar transaksi pending di `TransactionPool` |
+| `POST` | `/mine` | Bentuk kandidat, jalankan PoW, append ke chain, kosongkan pool, broadcast blok ke peer |
+| `POST` | `/blocks/receive` | Validasi blok peer (PoW, authority, prev_hash, signature tx); tolak `400 INVALID POW` jika non-PoW |
+| `GET` | `/chain` | Seluruh rantai blok dan panjangnya |
+| `GET` | `/validate` | Validasi seluruh rantai dan laporkan indeks blok rusak bila dimanipulasi |
+| `POST` | `/debug/tamper` | Simulasi manipulasi data blok lama untuk demo Checkpoint #9 |
+| `POST` | `/nodes/register` | Daftarkan URL peer baru |
+| `GET` | `/nodes/resolve` | Jalankan konsensus *longest-chain rule* |
+| `POST` | `/config/difficulty` | Ubah tingkat kesulitan PoW |
+| `GET` | `/audit/anomalies` | Daftar transaksi berstatus `ANOMALY_PRICE` atau `DISCREPANCY` |
+| `POST` | `/audit/verify-doc` | Bandingkan SHA-256 dokumen off-chain terhadap `doc_hash` pada `tx_id` |
+| `GET` | `/explorer` | Halaman Web Explorer read-only |

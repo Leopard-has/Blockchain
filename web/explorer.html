@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MBG Blockchain Explorer (Read-Only)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7fa; color: #1f2937; }
+    header { background: #1e3a5f; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    button { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: #fff; padding: 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .card .label { font-size: 12px; color: #6b7280; }
+    .card .value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    section { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 18px; }
+    h2 { margin-top: 0; font-size: 16px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    code { font-family: monospace; font-size: 12px; background: #f3f4f6; padding: 2px 4px; border-radius: 4px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef3c7; color: #92400e; }
+    .err { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MBG Blockchain Explorer — Transparansi Pengadaan Pangan (Read-Only)</h1>
+    <button onclick="muatSemua()">Refresh Data</button>
+  </header>
+  <main>
+    <div class="cards" id="ringkasan"></div>
+
+    <section>
+      <h2>Peringatan Audit (ANOMALY_PRICE &amp; DISCREPANCY)</h2>
+      <div id="anomali">Memuat...</div>
+    </section>
+
+    <section>
+      <h2>Transaction Pool (Pending)</h2>
+      <div id="pool">Memuat...</div>
+    </section>
+
+    <section>
+      <h2>Daftar Blok di Rantai</h2>
+      <div id="rantai">Memuat...</div>
+    </section>
+  </main>
+
+  <script>
+    function badgeFlag(flag) {
+      if (flag === "NORMAL") return '<span class="badge ok">NORMAL</span>';
+      if (flag.startsWith("ANOMALY")) return `<span class="badge err">${flag}</span>`;
+      return `<span class="badge warn">${flag}</span>`;
+    }
+
+    async function muatSemua() {
+      const [h, v, p, a, c] = await Promise.all([
+        fetch("/health").then(r => r.json()),
+        fetch("/validate").then(r => r.json()),
+        fetch("/pool").then(r => r.json()),
+        fetch("/audit/anomalies").then(r => r.json()),
+        fetch("/chain").then(r => r.json()),
+      ]);
+
+      document.getElementById("ringkasan").innerHTML = `
+        <div class="card"><div class="label">Node ID</div><div class="value">${h.node_id}</div></div>
+        <div class="card"><div class="label">Panjang Rantai</div><div class="value">${h.chain_length} blok</div></div>
+        <div class="card"><div class="label">Pending Pool</div><div class="value">${h.pending_tx} tx</div></div>
+        <div class="card"><div class="label">Anomali Audit</div><div class="value">${a.count}</div></div>
+        <div class="card"><div class="label">Integritas Rantai</div><div class="value">${v.valid ? '<span class="badge ok">VALID</span>' : '<span class="badge err">RUSAK #' + v.index_rusak + '</span>'}</div></div>
+      `;
+
+      document.getElementById("anomali").innerHTML = a.count === 0
+        ? "<p>Belum ada anomali tercatat.</p>"
+        : `<table><tr><th>Blok</th><th>TX ID</th><th>Tipe</th><th>Komoditas</th><th>Qty</th><th>Harga</th><th>Flag</th></tr>` +
+          a.anomalies.map(x => `<tr><td>#${x.block_index}</td><td><code>${x.tx_id}</code></td><td>${x.tx_type}</td><td>${x.item_name}</td><td>${x.quantity} ${x.unit}</td><td>Rp${Number(x.unit_price).toLocaleString("id-ID")}</td><td>${badgeFlag(x.status_flag)}</td></tr>`).join("") +
+          `</table>`;
+
+      document.getElementById("pool").innerHTML = p.count === 0
+        ? "<p>Pool kosong (0 transaksi pending).</p>"
+        : `<table><tr><th>TX ID</th><th>Tipe</th><th>Komoditas</th><th>Qty</th><th>Harga</th><th>Flag</th></tr>` +
+          p.transactions.map(x => `<tr><td><code>${x.tx_id}</code></td><td>${x.tx_type}</td><td>${x.item_name}</td><td>${x.quantity} ${x.unit}</td><td>Rp${Number(x.unit_price).toLocaleString("id-ID")}</td><td>${badgeFlag(x.status_flag)}</td></tr>`).join("") +
+          `</table>`;
+
+      document.getElementById("rantai").innerHTML = `<table><tr><th>Blok</th><th>Validator</th><th>Nonce / Waktu</th><th>Hash &amp; Previous Hash</th><th>Transaksi</th></tr>` +
+        c.chain.slice().reverse().map(b => {
+          const txList = b.transactions.length === 0
+            ? "<em>Genesis / Kosong</em>"
+            : b.transactions.map(t => `<div><code>${t.tx_id}</code> [${t.tx_type}] ${t.item_name} (${t.quantity} ${t.unit} @ Rp${Number(t.unit_price).toLocaleString("id-ID")}) ${badgeFlag(t.status_flag)}</div>`).join("");
+          return `<tr>
+            <td><strong>#${b.index}</strong></td>
+            <td>${b.metadata.validator_node}<br/><small>diff=${b.metadata.difficulty}</small></td>
+            <td>${b.nonce}<br/><small>${b.metadata.mining_time_sec}s</small></td>
+            <td><div>H: <code>${b.hash.slice(0, 24)}...</code></div><div>P: <code>${b.previous_hash.slice(0, 24)}...</code></div></td>
+            <td>${txList}</td>
+          </tr>`;
+        }).join("") + `</table>`;
+    }
+    muatSemua();
+  </script>
+</body>
+</html>

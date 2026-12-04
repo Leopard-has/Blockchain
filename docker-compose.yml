@@ -6,6 +6,7 @@ services:
       NODE_ID: NODE-BGN
       NODE_HOST: 0.0.0.0
       NODE_PORT: 5001
+      SELF_URL: http://node-bgn:5001
       DIFFICULTY: 4
       PEERS: http://node-auditor:5002,http://node-daerah:5003
     ports:
@@ -20,6 +21,7 @@ services:
       NODE_ID: NODE-AUDITOR
       NODE_HOST: 0.0.0.0
       NODE_PORT: 5002
+      SELF_URL: http://node-auditor:5002
       DIFFICULTY: 4
       PEERS: http://node-bgn:5001,http://node-daerah:5003
     ports:
@@ -34,6 +36,7 @@ services:
       NODE_ID: NODE-DAERAH
       NODE_HOST: 0.0.0.0
       NODE_PORT: 5003
+      SELF_URL: http://node-daerah:5003
       DIFFICULTY: 4
       PEERS: http://node-bgn:5001,http://node-auditor:5002
     ports:
