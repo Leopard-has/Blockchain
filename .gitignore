@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.pytest_cache/
+keys/
+storage/ledgers/
+storage/offchain_replicas/
+*.log
+
+# File rujukan lokal (tidak ikut di-commit)
+blockchain-laporan-masyarakat-main/
+spesifikasi_instruksi_agent_proyek_blockchain_mbg_branch_cp1_cp2.md
