@@ -44,6 +44,32 @@ services:
     networks:
       - mbg-net
 
+  webapp:
+    build: .
+    container_name: mbg-webapp
+    command:
+      [
+        "python",
+        "-m",
+        "webapp.app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5000",
+        "--node",
+        "http://node-bgn:5001",
+        "--peers",
+        "http://node-auditor:5002,http://node-daerah:5003"
+      ]
+    depends_on:
+      - node-bgn
+      - node-auditor
+      - node-daerah
+    ports:
+      - "5000:5000"
+    networks:
+      - mbg-net
+
 networks:
   mbg-net:
     driver: bridge

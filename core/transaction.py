@@ -1,9 +1,9 @@
 """
-core/transaction.py - Struktur & validasi kriptografi transaksi dua tahap MBG.
+core/transaction.py - Struktur & validasi kriptografi transaksi MBG (CP2 + CP3 Smart Contract).
 
-Model Append-Only:
-  - SHIPPED  : dikirim & ditandatangani oleh SUPPLIER
-  - RECEIVED : dikirim & ditandatangani oleh SPPG dengan menautkan prev_tx_id
+Mendukung:
+  - SHIPPED / RECEIVED (Model Append-Only dua tahap CP2)
+  - CONTRACT_DEPLOY / CONTRACT_CALL (Smart Contract Mock-Up CP3 / Praktikum 3 & Final Project)
 """
 import copy
 import time
@@ -16,8 +16,8 @@ from core.crypto import (
     verifikasi_signature_transaksi,
 )
 
-TX_TYPES = ("SHIPPED", "RECEIVED")
-FIELD_WAJIB = (
+TX_TYPES = ("SHIPPED", "RECEIVED", "CONTRACT_DEPLOY", "CONTRACT_CALL")
+FIELD_WAJIB_MBG = (
     "tx_id",
     "tx_type",
     "batch_id",
@@ -33,18 +33,58 @@ FIELD_WAJIB = (
     "public_key",
     "signature",
 )
+FIELD_WAJIB_DEPLOY = (
+    "tx_id",
+    "tx_type",
+    "contract_name",
+    "contract_address",
+    "sender_address",
+    "sender_role",
+    "timestamp",
+    "public_key",
+    "signature",
+)
+FIELD_WAJIB_CALL = (
+    "tx_id",
+    "tx_type",
+    "contract_address",
+    "function",
+    "args",
+    "sender_address",
+    "sender_role",
+    "timestamp",
+    "public_key",
+    "signature",
+)
 
 
 def validasi_struktur_transaksi(tx):
     """Periksa kelengkapan field wajib dan tipe transaksi -> (ok, alasan)."""
     if not isinstance(tx, dict):
         return False, "transaksi harus berupa objek JSON"
-    kurang = [k for k in FIELD_WAJIB if k not in tx]
+    tx_type = tx.get("tx_type")
+    if tx_type not in TX_TYPES:
+        return False, f"tx_type tidak dikenal: {tx_type}"
+
+    if tx_type == "CONTRACT_DEPLOY":
+        kurang = [k for k in FIELD_WAJIB_DEPLOY if k not in tx]
+        if kurang:
+            return False, f"field CONTRACT_DEPLOY tidak lengkap: {', '.join(kurang)}"
+        return True, "struktur CONTRACT_DEPLOY valid"
+
+    if tx_type == "CONTRACT_CALL":
+        kurang = [k for k in FIELD_WAJIB_CALL if k not in tx]
+        if kurang:
+            return False, f"field CONTRACT_CALL tidak lengkap: {', '.join(kurang)}"
+        if not isinstance(tx["args"], dict):
+            return False, "field 'args' pada CONTRACT_CALL harus berupa objek JSON"
+        return True, "struktur CONTRACT_CALL valid"
+
+    # Transaksi standar MBG (SHIPPED / RECEIVED)
+    kurang = [k for k in FIELD_WAJIB_MBG if k not in tx]
     if kurang:
         return False, f"field transaksi tidak lengkap: {', '.join(kurang)}"
-    if tx["tx_type"] not in TX_TYPES:
-        return False, f"tx_type tidak dikenal: {tx['tx_type']}"
-    if tx["tx_type"] == "RECEIVED" and not tx.get("prev_tx_id"):
+    if tx_type == "RECEIVED" and not tx.get("prev_tx_id"):
         return False, "transaksi RECEIVED wajib mengisi prev_tx_id"
     try:
         if float(tx["quantity"]) <= 0 or float(tx["unit_price"]) < 0:

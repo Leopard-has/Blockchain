@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Pengadaan MBG{% endblock %}
+{% block content %}
+
+<div class="grid">
+  <div class="stat">
+    <div class="lbl">Node Utama Terhubung</div>
+    <div class="val">
+      {% if node_info %}
+        {{ node_info.node_id }} <span class="badge ok">ONLINE</span>
+      {% else %}
+        <span class="badge err">OFFLINE</span>
+      {% endif %}
+    </div>
+    <div class="lbl">{{ node_url }}</div>
+  </div>
+  <div class="stat">
+    <div class="lbl">Panjang Rantai / Pool</div>
+    <div class="val">
+      {% if node_info %}{{ node_info.chain_length }} blok / {{ node_info.pending_tx }} pool{% else %}-{% endif %}
+    </div>
+  </div>
+  <div class="stat">
+    <div class="lbl">Smart Contract Aktif</div>
+    <div class="val">
+      {% if contract %}<code>{{ contract.contract_address }}</code>{% else %}<span class="badge warn">Belum Deploy</span>{% endif %}
+    </div>
+    <div class="lbl">
+      {% if contract %}Blok #{{ contract.deploy_block }} ({{ contract.contract_name }}){% else %}Deploy dulu sebelum CRUD{% endif %}
+    </div>
+  </div>
+  <div class="stat">
+    <div class="lbl">Wallet Operator Web</div>
+    <div class="val"><code>{{ wallet.address }}</code></div>
+    <div class="lbl">Role: {{ wallet.role }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Kontrol Cepat &amp; Smart Contract</h2>
+  <div class="actions">
+    {% if not contract %}
+      <form class="inline" method="post" action="{{ url_for('deploy_contract') }}">
+        <button class="btn btn-green" type="submit">Deploy Smart Contract (CP #6)</button>
+      </form>
+    {% else %}
+      <a class="btn" href="{{ url_for('create_page') }}">+ Tambah Pengadaan Baru (CP #2)</a>
+      <a class="btn btn-gray" href="{{ node_url }}/explorer" target="_blank">Buka Blockchain Explorer</a>
+    {% endif %}
+    <a class="btn btn-amber" href="{{ url_for('integrity_page') }}">Verifikasi Chain &amp; Replay DB</a>
+  </div>
+  {% if contract_state %}
+    <p style="margin-top:12px; font-size:13px; color:#4b5563;">
+      <strong>State On-Chain Contract (Read-Only):</strong>
+      Total={{ contract_state.total_records }} | Aktif={{ contract_state.total_active }} |
+      Soft-Deleted={{ contract_state.total_deleted }} | Anomali={{ contract_state.total_anomalies }}
+    </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Daftar Pengadaan Aktif (Indeks SQLite — CP #3)</h2>
+  {% if aktif %}
+    <table>
+      <tr>
+        <th>Batch ID</th>
+        <th>SPPG</th>
+        <th>Komoditas</th>
+        <th>Qty Kirim / Terima</th>
+        <th>Harga Satuan</th>
+        <th>Flag Audit</th>
+        <th>Blok Terakhir</th>
+        <th>Aksi</th>
+      </tr>
+      {% for r in aktif %}
+      <tr>
+        <td><code>{{ r.batch_id }}</code></td>
+        <td>{{ r.sppg_id }}</td>
+        <td>{{ r.item_name }}</td>
+        <td>
+          {{ r.quantity }} {{ r.unit }}
+          {% if r.received_qty is not none %}<br/><small>Terima: {{ r.received_qty }} {{ r.unit }}</small>{% endif %}
+        </td>
+        <td>Rp{{ "{:,.0f}".format(r.unit_price) }}</td>
+        <td>
+          {% if r.status_flag == "NORMAL" %}
+            <span class="badge ok">NORMAL</span>
+          {% elif r.status_flag.startswith("ANOMALY") %}
+            <span class="badge err">{{ r.status_flag }}</span>
+          {% else %}
+            <span class="badge warn">{{ r.status_flag }}</span>
+          {% endif %}
+        </td>
+        <td><strong>Blok #{{ r.last_block_index }}</strong></td>
+        <td class="actions">
+          <a class="btn btn-sm btn-gray" href="{{ url_for('detail_page', batch_id=r.batch_id) }}">Riwayat</a>
+          <a class="btn btn-sm btn-amber" href="{{ url_for('edit_page', batch_id=r.batch_id) }}">Update</a>
+          <form class="inline" method="post" action="{{ url_for('delete_record', batch_id=r.batch_id) }}">
+            <button class="btn btn-sm btn-red" type="submit">Soft Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>Belum ada data pengadaan aktif di SQLite.</p>
+  {% endif %}
+</div>
+
+{% if terhapus %}
+<div class="card">
+  <h2>Arsip Soft Delete (Hilang dari Daftar Aktif, Jejak Tetap Ada di Rantai — CP #5)</h2>
+  <table>
+    <tr>
+      <th>Batch ID</th>
+      <th>Komoditas</th>
+      <th>Status</th>
+      <th>Blok Soft Delete</th>
+      <th>Aksi</th>
+    </tr>
+    {% for r in terhapus %}
+    <tr>
+      <td><code>{{ r.batch_id }}</code></td>
+      <td>{{ r.item_name }} ({{ r.quantity }} {{ r.unit }})</td>
+      <td><span class="badge muted">{{ r.status }}</span></td>
+      <td><strong>Blok #{{ r.last_block_index }}</strong></td>
+      <td>
+        <a class="btn btn-sm btn-gray" href="{{ url_for('detail_page', batch_id=r.batch_id) }}">Lihat Jejak di Rantai</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

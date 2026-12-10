@@ -6,6 +6,7 @@ __pycache__/
 keys/
 storage/ledgers/
 storage/offchain_replicas/
+*.db
 *.log
 
 # File rujukan lokal (tidak ikut di-commit)

@@ -2,7 +2,7 @@
 core/wallet.py - Pengelolaan Wallet ECDSA dan Identity Registry konsorsium MBG.
 
 Private key aktor (SUPPLIER / SPPG) disimpan lokal di folder keys/ dan tidak pernah
-dikirim ke node. Node konsorsium (VALIDATOR) memiliki registri identitas bersama.
+dikirim ke node. Mendukung penandatanganan transaksi MBG maupun Smart Contract.
 """
 import os
 import time
@@ -13,17 +13,14 @@ from core.crypto import (
     buat_keypair_dari_seed,
     sign_transaksi,
 )
+from core.smart_contract import CONTRACT_NAME, alamat_contract
 
 VALIDATOR_NODES = ("NODE-BGN", "NODE-AUDITOR", "NODE-DAERAH")
 VALID_ROLES = ("SUPPLIER", "SPPG", "VALIDATOR")
 
 
 def daftar_validator_default():
-    """Hasilkan keypair deterministik untuk 3 node konsorsium MBG (simulasi perkuliahan).
-
-    Memudahkan 3 node di Docker maupun lintas 2 laptop untuk langsung saling mengenal
-    public key validator konsorsium tanpa menyalin file kunci secara manual.
-    """
+    """Hasilkan keypair deterministik untuk 3 node konsorsium MBG (simulasi perkuliahan)."""
     hasil = {}
     for nama in VALIDATOR_NODES:
         priv, pub = buat_keypair_dari_seed(f"MBG-CONSORSIUM-VALIDATOR::{nama}")
@@ -88,7 +85,7 @@ class Wallet:
         doc_hash,
         prev_tx_id=None,
     ):
-        """Bentuk transaksi MBG lalu tandatangani dengan private key milik wallet ini."""
+        """Bentuk transaksi MBG (SHIPPED/RECEIVED) lalu tandatangani dengan private key."""
         tx = {
             "tx_id": tx_id,
             "tx_type": tx_type,
@@ -102,6 +99,40 @@ class Wallet:
             "unit": unit,
             "unit_price": float(unit_price),
             "doc_hash": doc_hash,
+            "status_flag": "NORMAL",
+            "timestamp": round(time.time(), 3),
+            "public_key": self.public_key,
+        }
+        tx["signature"] = sign_transaksi(self.private_key, tx)
+        return tx
+
+    def buat_tx_deploy_contract(self, tx_id, contract_name=CONTRACT_NAME):
+        """Bentuk & tandatangani transaksi CONTRACT_DEPLOY untuk mendeploy smart contract."""
+        addr = alamat_contract(contract_name, self.address, tx_id)
+        tx = {
+            "tx_id": tx_id,
+            "tx_type": "CONTRACT_DEPLOY",
+            "contract_name": contract_name,
+            "contract_address": addr,
+            "sender_address": self.address,
+            "sender_role": self.role,
+            "status_flag": "CONTRACT_DEPLOY",
+            "timestamp": round(time.time(), 3),
+            "public_key": self.public_key,
+        }
+        tx["signature"] = sign_transaksi(self.private_key, tx)
+        return tx
+
+    def buat_tx_call_contract(self, tx_id, contract_address, function_name, args):
+        """Bentuk & tandatangani transaksi CONTRACT_CALL untuk memanggil fungsi contract."""
+        tx = {
+            "tx_id": tx_id,
+            "tx_type": "CONTRACT_CALL",
+            "contract_address": contract_address,
+            "function": function_name,
+            "args": dict(args),
+            "sender_address": self.address,
+            "sender_role": self.role,
             "status_flag": "NORMAL",
             "timestamp": round(time.time(), 3),
             "public_key": self.public_key,

@@ -1,13 +1,13 @@
 """
-core/blockchain.py - Kelas Blockchain lengkap MBG (CP2 / CM3).
+core/blockchain.py - Kelas Blockchain lengkap MBG (CP2 + CP3 Smart Contract).
 
 Menggabungkan:
   - IdentityRegistry (validator whitelist + identitas SUPPLIER/SPPG)
   - TransactionPool (mempool)
-  - DomainValidator (cek HET -> ANOMALY_PRICE, cek selisih -> DISCREPANCY)
+  - DomainValidator (SHIPPED/RECEIVED: HET & selisih barang)
+  - ContractEngine (Smart Contract Mock-Up: deploy, call, state replay on-chain)
   - Authority-Gated Proof of Work + Longest-Chain Rule
-  - Validasi blok peer (menolak blok non-PoW / non-validator)
-  - Deteksi manipulasi blok lama & audit anomali
+  - Validasi blok peer, deteksi manipulasi blok lama, & audit anomali
 """
 import copy
 import hashlib
@@ -26,6 +26,7 @@ from core.block import (
 from core.crypto import verifikasi_signature_transaksi
 from core.domain_rules import DomainValidator
 from core.mempool import TransactionPool
+from core.smart_contract import ContractEngine
 from core.transaction import validasi_struktur_transaksi
 from core.wallet import IdentityRegistry, VALIDATOR_NODES, daftar_validator_default
 
@@ -33,7 +34,7 @@ MAKS_TX_PER_BLOCK = 20
 
 
 class Blockchain:
-    """Rantai blok konsorsium MBG dengan Authority-Gated PoW & Longest-Chain."""
+    """Rantai blok konsorsium MBG dengan Authority-Gated PoW, Longest-Chain & Smart Contract."""
 
     def __init__(
         self,
@@ -47,6 +48,7 @@ class Blockchain:
         self.registry = IdentityRegistry()
         self.validators = self.registry.validators
         self.domain = DomainValidator(het_path=het_path)
+        self.contract_engine = ContractEngine(het_table=self.domain.het_table)
         self.mempool = TransactionPool()
         self.chain = [buat_genesis()]
         self.peers = set()
@@ -59,6 +61,7 @@ class Blockchain:
             tersimpan = muat_ledger(self.ledger_path)
             if tersimpan and self.is_chain_valid(tersimpan):
                 self.chain = tersimpan
+                self.contract_engine.replay_from_chain(self.chain)
 
     @property
     def prefix(self):
@@ -70,7 +73,6 @@ class Blockchain:
 
     @property
     def pool(self):
-        """Akses kompatibel ke list transaksi pending di mempool."""
         return self.mempool.list_all()
 
     def _simpan_jika_aktif(self):
@@ -79,8 +81,10 @@ class Blockchain:
 
             simpan_ledger(self.ledger_path, self.chain)
 
+    def _sinkronkan_contract_state(self):
+        self.contract_engine.replay_from_chain(self.chain)
+
     def set_difficulty(self, difficulty):
-        """Ubah target difficulty PoW (minimal 1)."""
         d = int(difficulty)
         if d < 1:
             raise ValueError("difficulty minimal 1")
@@ -103,7 +107,7 @@ class Blockchain:
         }
 
     def tambah_transaksi(self, tx):
-        """Verifikasi struktur, ECDSA signature, & aturan MBG lalu masukkan ke pool."""
+        """Verifikasi struktur, ECDSA signature, & aturan domain/contract lalu masuk pool."""
         ok_struk, alasan_struk = validasi_struktur_transaksi(tx)
         if not ok_struk:
             return False, alasan_struk, None
@@ -119,18 +123,29 @@ class Blockchain:
             if tid in self.semua_tx_id():
                 return False, "transaksi sudah tercatat di blockchain", None
 
-            ok_dom, alasan_dom, flag = self.domain.evaluasi(tx, self.chain, self.mempool.list_all())
+            tx_salinan = copy.deepcopy(tx)
+            if tx["tx_type"] in ("CONTRACT_DEPLOY", "CONTRACT_CALL"):
+                ok_sc, alasan_sc, flag = self.contract_engine.simulasi_tx(
+                    tx_salinan, self.chain, pool=self.mempool.list_all()
+                )
+                if not ok_sc:
+                    return False, alasan_sc, None
+                tx_salinan["status_flag"] = flag
+                self.mempool.add(tx_salinan)
+                return True, f"diterima ke pool ({alasan_sc})", tx_salinan
+
+            ok_dom, alasan_dom, flag = self.domain.evaluasi(
+                tx_salinan, self.chain, self.mempool.list_all()
+            )
             if not ok_dom:
                 return False, alasan_dom, None
 
-            tx_salinan = copy.deepcopy(tx)
             tx_salinan["status_flag"] = flag
             self.mempool.add(tx_salinan)
             return True, f"diterima ke pool ({alasan_dom}; flag={flag})", tx_salinan
 
     # ---- kandidat blok & Proof of Work -----------------------------------
     def siapkan_kandidat(self, transaksi_list=None):
-        """Bentuk block_candidate dari pool dan tandatangani authority_signature."""
         if self.node_id not in self.validators:
             raise PermissionError(f"Node '{self.node_id}' bukan validator terdaftar")
 
@@ -158,7 +173,6 @@ class Blockchain:
             return tandatangani_blok(kandidat, info_val["private_key"])
 
     def proof_of_work(self, kandidat):
-        """Cari nonce sampai hash diawali '0' * difficulty -> (blok, percobaan, detik)."""
         target_diff = int(kandidat["metadata"]["difficulty"])
         target_prefix = "0" * target_diff
         dasar = hashlib.sha256(header_block(kandidat) + b":")
@@ -179,7 +193,6 @@ class Blockchain:
         return blok, nonce + 1, durasi
 
     def mine_block(self, izinkan_kosong=False):
-        """Bentuk kandidat, jalankan PoW, append ke chain, dan bersihkan pool."""
         with self.lock:
             if self.mempool.count() == 0 and not izinkan_kosong:
                 return None, "pool kosong, tidak ada transaksi untuk ditambang"
@@ -190,29 +203,23 @@ class Blockchain:
                 return None, "ujung rantai berubah selama mining"
             self.chain.append(blok)
             self.mempool.clear_mined([t["tx_id"] for t in blok["transactions"]])
+            self._sinkronkan_contract_state()
             self._simpan_jika_aktif()
         return blok, f"blok #{blok['index']} ditambang ({percobaan:,} percobaan, {durasi:.4f}s)"
 
     # ---- penerimaan blok dari peer (CP10 & CP11) -------------------------
     def terima_blok_peer(self, blok):
-        """Validasi blok peer lalu masukkan ke chain -> (ok, alasan, kode).
-
-        kode: ok | ahead | stale | prev_mismatch | invalid_pow | invalid
-        """
         if not isinstance(blok, dict) or any(k not in blok for k in FIELD_BLOK_WAJIB):
             return False, "struktur blok tidak lengkap", "invalid"
 
-        # 1. Validasi Proof of Work terlebih dahulu (Checkpoint #11)
         ok_pow, alasan_pow = verifikasi_pow_blok(blok, min_difficulty=self.difficulty)
         if not ok_pow:
             return False, alasan_pow, "invalid_pow"
 
-        # 2. Validasi otoritas validator konsorsium
         ok_auth, alasan_auth = verifikasi_authority_blok(blok, self.validator_whitelist)
         if not ok_auth:
             return False, alasan_auth, "invalid"
 
-        # 3. Validasi seluruh signature transaksi di dalam blok
         for tx in blok["transactions"]:
             ok_struk, alasan_struk = validasi_struktur_transaksi(tx)
             if not ok_struk:
@@ -221,7 +228,6 @@ class Blockchain:
             if not ok_sig:
                 return False, f"transaksi tidak valid: {alasan_sig}", "invalid"
 
-        # 4. Cek posisi indeks & tautan previous_hash terhadap ujung rantai lokal
         with self.lock:
             ujung = self.chain[-1]
             if blok["index"] > ujung["index"] + 1:
@@ -244,14 +250,23 @@ class Blockchain:
                 if tx["tx_id"] in sudah:
                     return False, f"transaksi duplikat di blok: {tx['tx_id']}", "invalid"
 
+            # Verifikasi semua transaksi smart contract di blok ini sah saat dieksekusi
+            sim = ContractEngine(het_table=self.domain.het_table)
+            sim.replay_from_chain(self.chain)
+            for tx in blok["transactions"]:
+                if tx["tx_type"] in ("CONTRACT_DEPLOY", "CONTRACT_CALL"):
+                    ok_sc, alasan_sc, _ = sim.apply_tx(tx, block_index=blok["index"])
+                    if not ok_sc:
+                        return False, f"eksekusi contract gagal: {alasan_sc}", "invalid"
+
             self.chain.append(copy.deepcopy(blok))
             self.mempool.clear_mined([t["tx_id"] for t in blok["transactions"]])
+            self._sinkronkan_contract_state()
             self._simpan_jika_aktif()
             return True, f"blok #{blok['index']} diterima (panjang rantai={len(self.chain)})", "ok"
 
-    # ---- validasi seluruh rantai (CP8 & CP9) -----------------------------
+    # ---- validasi seluruh rantai -----------------------------------------
     def validasi_rantai(self, rantai=None):
-        """Periksa integritas seluruh blok: genesis, hash, prev_hash, PoW, authority, signature."""
         rantai = self.chain if rantai is None else rantai
         if not rantai or rantai[0] != buat_genesis():
             return {
@@ -344,9 +359,8 @@ class Blockchain:
     def is_chain_valid(self, rantai=None):
         return self.validasi_rantai(rantai)["valid"]
 
-    # ---- longest-chain rule (CP10) ---------------------------------------
+    # ---- longest-chain rule ----------------------------------------------
     def replace_chain(self, kandidat_rantai_list):
-        """Adopsi rantai valid terpanjang dari peer; kembalikan tx blok terbuang ke pool."""
         with self.lock:
             lokal_valid = self.is_chain_valid(self.chain)
             batas = len(self.chain) if lokal_valid else 0
@@ -383,6 +397,7 @@ class Blockchain:
                             self.mempool.add(tx)
                             kembali += 1
 
+            self._sinkronkan_contract_state()
             self._simpan_jika_aktif()
             return {
                 "diganti": True,
@@ -401,27 +416,27 @@ class Blockchain:
         return None, None
 
     def daftar_anomali(self):
-        """Kembalikan seluruh transaksi berstatus ANOMALY_PRICE atau DISCREPANCY."""
         hasil = []
         with self.lock:
             for blok in self.chain:
                 for tx in blok.get("transactions", []):
                     flag = tx.get("status_flag", "NORMAL")
-                    if flag != "NORMAL":
+                    if flag not in ("NORMAL", "CONTRACT_DEPLOY", "DELETED"):
+                        args = tx.get("args", {})
                         hasil.append(
                             {
                                 "block_index": blok["index"],
                                 "tx_id": tx["tx_id"],
                                 "tx_type": tx["tx_type"],
                                 "prev_tx_id": tx.get("prev_tx_id"),
-                                "batch_id": tx["batch_id"],
-                                "sppg_id": tx["sppg_id"],
-                                "item_name": tx["item_name"],
-                                "quantity": tx["quantity"],
-                                "unit": tx["unit"],
-                                "unit_price": tx["unit_price"],
+                                "batch_id": tx.get("batch_id", args.get("batch_id", "-")),
+                                "sppg_id": tx.get("sppg_id", args.get("sppg_id", "-")),
+                                "item_name": tx.get("item_name", args.get("item_name", "-")),
+                                "quantity": tx.get("quantity", args.get("quantity", 0)),
+                                "unit": tx.get("unit", args.get("unit", "")),
+                                "unit_price": tx.get("unit_price", args.get("unit_price", 0)),
                                 "status_flag": flag,
-                                "doc_hash": tx["doc_hash"],
+                                "doc_hash": tx.get("doc_hash", args.get("doc_hash", "")),
                             }
                         )
         return hasil

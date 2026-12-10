@@ -1,79 +1,43 @@
-# Blockchain Transparansi Pengadaan MBG — Branch `cp2` (CM3 Lengkap & Siap Tugas Besar)
+# Blockchain Transparansi Pengadaan MBG — Branch `cp3` (Praktikum 3 & Final Project / Sub-CPMK 6)
 
-Prototipe lengkap **Blockchain Transparansi Pengadaan Bahan Pangan Program MBG (Makan Bergizi Gratis)** yang dibangun **100% from scratch** dengan Python 3 (`hashlib`, `json`, `ecdsa`, `flask`, `requests`, `pytest`) — tanpa Ethereum, EVM, Solidity, Web3.py, Hyperledger, atau pustaka blockchain pihak ketiga.
+Branch `cp3` merupakan muara seluruh praktikum (**Praktikum 1, 2, 3, Proyek Sub-CPMK 5, hingga Final Project Sub-CPMK 6**) pada domain **Transparansi Pengadaan Bahan Pangan Program MBG (Makan Bergizi Gratis)**.
 
-Branch `cp2` mempertahankan seluruh skrip Praktikum 1 (`praktikum1/`) dan eksperimen CM2 (`experiments/`) dari `cp1`, sekaligus melengkapi seluruh 8 fitur inti CM3, 11+1 Checkpoint demo, CLI Auditor, penyimpanan off-chain & persistensi ledger, suite pengujian `pytest`, serta Web Explorer read-only (`/explorer`).
+Seluruh logika blockchain dan smart contract mock-up dibangun **100% from scratch** menggunakan Python 3 (`hashlib`, `json`, `sqlite3`, `ecdsa`, `flask`, `requests`, `pytest`) — tanpa Ethereum, EVM, Solidity, gas fee, Web3.py, maupun pustaka blockchain pihak ketiga.
 
-## Struktur Direktori (`cp2`)
+## Arsitektur 4 Layer Final Project
+
+1. **Aplikasi Web CRUD (`webapp/app.py` + `webapp/templates/`):** Antarmuka Flask untuk Create, Read + Riwayat Perubahan on-chain, Update, Soft Delete, Deploy Smart Contract, Verifikasi Chain, Replay SQLite, Sinkronisasi Multi-Node, dan Uji Tolak Blok Non-PoW.
+2. **Basis Data State SQLite (`webapp/db.py`):** Menyimpan state terkini untuk pembacaan cepat; **dapat dikosongkan dan dibangun ulang 100% dari rantai blok (`rebuild_from_chain`)**.
+3. **Smart Contract Mock-Up (`core/smart_contract.py`):** `MBGProcurementContract` dengan 3 fungsi pengubah state (`create_pengadaan`, `update_pengadaan`, `delete_pengadaan`) dan 3 fungsi pembaca state (`get_pengadaan`, `list_pengadaan`, `get_summary`). Aturan bisnis (batas maksimal harga +50% HET, duplikat batch, larangan update data `DELETED`) ditegakkan langsung oleh contract di node.
+4. **Jaringan Multi-Node Blockchain (`core/` + `network/node_server.py`):** 3 node konsorsium (`NODE-BGN`, `NODE-AUDITOR`, `NODE-DAERAH`) dengan Authority-Gated PoW, broadcast blok/transaksi, dan *longest-chain rule*.
+
+## Struktur Tambahan pada Branch `cp3`
 
 ```text
 .
 ├── core/
-│   ├── crypto.py              # SHA-256 string/obj/file, ECDSA keygen, sign/verify, alamat MBG-...
-│   ├── wallet.py              # Wallet aktor (SUPPLIER/SPPG) & IdentityRegistry konsorsium
-│   ├── transaction.py         # Struktur & validasi transaksi dua tahap (SHIPPED / RECEIVED)
-│   ├── domain_rules.py        # DomainValidator MBG: cek HET (ANOMALY_PRICE) & selisih (DISCREPANCY)
-│   ├── block.py               # Struktur Block, Genesis, hashing header, PoW & authority check
-│   ├── mempool.py             # TransactionPool (add, list, clear mined tx)
-│   └── blockchain.py          # Blockchain lengkap: Authority-Gated PoW, tamper detection, longest-chain
-├── network/
-│   ├── node_server.py         # Full REST API Flask (0.0.0.0) + broadcast + /explorer
-│   └── sync_client.py         # Helper HTTP client untuk broadcast, sync & uji lintas laptop
-├── storage/
-│   ├── het_reference.json     # Referensi HET 6 komoditas pangan MBG
-│   ├── offchain_store.py      # Replikasi bukti off-chain ke BGN & Auditor + verify_doc()
-│   ├── persistence.py         # Simpan/muat ledger JSON lokal per node
-│   ├── offchain_docs/         # Dokumen nota pengiriman & berita acara terima
-│   └── sample_docs/           # Dokumen sampel dari CP1
+│   └── smart_contract.py              # Smart Contract Mock-Up MBG + ContractEngine replay
+├── praktikum3/
+│   └── demo_praktikum3_contract.py    # Demo Praktikum 3 (deploy, call, reject, tamper)
+├── webapp/
+│   ├── db.py                          # SQLite state cache + clear_db() + rebuild_from_chain()
+│   ├── app.py                         # Aplikasi Web CRUD Flask terhubung ke 3 node via REST API
+│   └── templates/                     # base.html, index.html, form.html, detail.html, integrity.html
 ├── cli/
-│   ├── demo_cli.py            # CLI Interaktif (menu 1-12) & Otomatis (--run-all) + LAN (--lan-peer)
-│   └── audit_cli.py           # CLI Auditor: cek ANOMALY_PRICE, DISCREPANCY & verifikasi doc_hash
-├── web/
-│   └── explorer.html          # Read-only Web Explorer ringan (dilayani di GET /explorer)
+│   └── demo_cp3.py                    # Runner otomatis 12 checkpoint Final Project
 ├── tests/
-│   ├── test_crypto_tx.py
-│   ├── test_domain_mbg.py
-│   ├── test_blockchain_pow.py
-│   └── test_network_sync.py
-├── praktikum1/                # Dipertahankan dari cp1 (CM1)
-├── experiments/               # Dipertahankan dari cp1 (CM2)
-├── docs/                      # Catatan outline CM1 & panduan CM2
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-└── AI_USAGE_LOG.md
+│   └── test_final_project.py          # Integration test penuh 12 checkpoint Final Project
+└── docs/
+    └── PRAKTIKUM3_AND_FINAL_NOTES.md  # Panduan Bagian A (Praktikum 3 + tabel EVM) & Bagian B (Laporan Final)
 ```
 
-## Instalasi
+*(Seluruh modul & skrip dari branch `cp1` dan `cp2` — `praktikum1/`, `experiments/`, `cli/demo_cli.py`, `cli/audit_cli.py`, `web/explorer.html`, dan suite `tests/` — tetap dipertahankan dan berjalan penuh.)*
 
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
+## Cara Menjalankan Final Project (Demo Pertemuan ke-15)
 
-## Cara Menjalankan
+### Opsi A — Lokal (4 Terminal: 3 Node + 1 Web Flask)
+Aktifkan virtual environment (`source .venv/bin/activate`):
 
-### 1. Jalankan Pengujian Otomatis (`pytest`)
-```bash
-pytest -v
-```
-
-### 2. Demo 11+1 Checkpoint CM3 (`cli/demo_cli.py`)
-- **Mode Otomatis (paling cepat, langsung menyalakan 3 node lokal):**
-  ```bash
-  python cli/demo_cli.py --run-all
-  ```
-- **Mode Interaktif (menu `[1]`–`[12]` untuk demo satu per satu di depan dosen):**
-  ```bash
-  python cli/demo_cli.py
-  ```
-- **Terhadap 3 node yang sudah berjalan (terminal terpisah atau Docker Compose):**
-  ```bash
-  python cli/demo_cli.py --run-all --nodes http://127.0.0.1:5001 http://127.0.0.1:5002 http://127.0.0.1:5003
-  ```
-
-### 3. Menjalankan 3 Node Lokal di Terminal Terpisah
 ```bash
 # Terminal 1 - NODE-BGN
 python -m network.node_server --node-id NODE-BGN --port 5001 --peers http://127.0.0.1:5002,http://127.0.0.1:5003
@@ -83,66 +47,41 @@ python -m network.node_server --node-id NODE-AUDITOR --port 5002 --peers http://
 
 # Terminal 3 - NODE-DAERAH
 python -m network.node_server --node-id NODE-DAERAH --port 5003 --peers http://127.0.0.1:5001,http://127.0.0.1:5002
-```
-Tambahkan `--persist` bila ingin ledger otomatis tersimpan di `storage/ledgers/<node_id>.json`.
 
-### 4. Menjalankan 3 Node dengan Docker Compose & Web Explorer
+# Terminal 4 - Aplikasi Web CRUD Flask + SQLite
+python -m webapp.app --port 5000 --node http://127.0.0.1:5001 --peers http://127.0.0.1:5002,http://127.0.0.1:5003
+```
+
+Buka browser di **`http://127.0.0.1:5000`** berdampingan dengan terminal node untuk memperagakan **12 Checkpoint Demo** secara berurutan (panduan lengkap di [docs/PRAKTIKUM3_AND_FINAL_NOTES.md](docs/PRAKTIKUM3_AND_FINAL_NOTES.md)).
+
+### Opsi B — Docker Compose (3 Node + WebApp sekaligus)
 ```bash
 docker compose up --build -d
+# Web CRUD MBG : http://127.0.0.1:5000
+# Explorer     : http://127.0.0.1:5001/explorer
 ```
-Buka Web Explorer read-only di browser:
-- `http://127.0.0.1:5001/explorer` (`NODE-BGN`)
-- `http://127.0.0.1:5002/explorer` (`NODE-AUDITOR`)
-- `http://127.0.0.1:5003/explorer` (`NODE-DAERAH`)
 
-### 5. CLI Auditor (`cli/audit_cli.py`)
+### Opsi C — Menjalankan Demo & Pengujian Otomatis
 ```bash
-# Mode simulasi mandiri (uji ANOMALY_PRICE, DISCREPANCY, & doc_hash asli vs diubah)
-python cli/audit_cli.py --demo
+# Demo Praktikum 3 (Smart Contract Mock-Up)
+python praktikum3/demo_praktikum3_contract.py
 
-# Audit terhadap node aktif
-python cli/audit_cli.py --node http://127.0.0.1:5002
-python cli/audit_cli.py --node http://127.0.0.1:5002 --verify-tx <TX_ID> --file storage/offchain_docs/nota_beras_batch001.txt
+# Verifikasi otomatis 12 Checkpoint Final Project
+python cli/demo_cp3.py
+
+# Jalankan seluruh suite pengujian (CP1 + CP2 + CP3)
+pytest -v
 ```
 
-### 6. Bonus Checkpoint #12 — Setup Lintas 2 Laptop (LAN / Hotspot)
-1. Hubungkan **Laptop A** dan **Laptop B** ke jaringan Wi-Fi / hotspot HP yang sama.
-2. Cek IP LAN masing-masing (Linux/macOS: `ip addr` / `ifconfig`, Windows: `ipconfig`). Misal:
-   - Laptop A: `192.168.1.10`
-   - Laptop B: `192.168.1.15`
-3. Pastikan firewall mengizinkan koneksi masuk pada port `5001`–`5003` (misal Linux `sudo ufw allow 5001:5003/tcp`, atau Windows Defender Firewall -> Allow Python / port TCP `5001-5003`).
-4. Jalankan `NODE-BGN` di **Laptop A** (bind `0.0.0.0`):
-   ```bash
-   python -m network.node_server --node-id NODE-BGN --host 0.0.0.0 --port 5001 \
-     --self-url http://192.168.1.10:5001 --peers http://192.168.1.15:5003
-   ```
-5. Jalankan `NODE-DAERAH` di **Laptop B** (bind `0.0.0.0`):
-   ```bash
-   python -m network.node_server --node-id NODE-DAERAH --host 0.0.0.0 --port 5003 \
-     --self-url http://192.168.1.15:5003 --peers http://192.168.1.10:5001
-   ```
-6. Dari **Laptop A**, jalankan perintah pengujian Checkpoint #12:
-   ```bash
-   python cli/demo_cli.py --local-node http://192.168.1.10:5001 --lan-peer http://192.168.1.15:5003
-   ```
-   Perintah ini otomatis mendaftarkan peer, mengirim transaksi MBG, menambang blok di Laptop A, dan memverifikasi bahwa panjang rantai & hash blok terakhir di Laptop B identik secara real-time.
+### Mode Lintas Mesin (Nilai Plus Kategori Sangat Baik)
+Jalankan `NODE-BGN` & `webapp` di **Laptop A** (mis. `192.168.1.10`) dan `NODE-AUDITOR` di **Laptop B** (mis. `192.168.1.15`):
+```bash
+# Laptop A
+python -m network.node_server --node-id NODE-BGN --host 0.0.0.0 --port 5001 \
+  --self-url http://192.168.1.10:5001 --peers http://192.168.1.15:5002
+python -m webapp.app --port 5000 --node http://192.168.1.10:5001 --peers http://192.168.1.15:5002
 
-## Daftar Lengkap Endpoint REST API (`network/node_server.py`)
-
-| Method | Endpoint | Fungsi |
-| :--- | :--- | :--- |
-| `GET` | `/health` | Status node, role, jumlah blok, jumlah pending tx, daftar peer |
-| `POST` | `/identities/register` | Registrasi `public_key`, `address`, `role`, `name` aktor |
-| `POST` | `/transactions/new` | Terima transaksi bertanda tangan, verifikasi ECDSA & HET/selisih, masuk pool, opsional broadcast |
-| `GET` | `/pool` | Daftar transaksi pending di `TransactionPool` |
-| `POST` | `/mine` | Bentuk kandidat, jalankan PoW, append ke chain, kosongkan pool, broadcast blok ke peer |
-| `POST` | `/blocks/receive` | Validasi blok peer (PoW, authority, prev_hash, signature tx); tolak `400 INVALID POW` jika non-PoW |
-| `GET` | `/chain` | Seluruh rantai blok dan panjangnya |
-| `GET` | `/validate` | Validasi seluruh rantai dan laporkan indeks blok rusak bila dimanipulasi |
-| `POST` | `/debug/tamper` | Simulasi manipulasi data blok lama untuk demo Checkpoint #9 |
-| `POST` | `/nodes/register` | Daftarkan URL peer baru |
-| `GET` | `/nodes/resolve` | Jalankan konsensus *longest-chain rule* |
-| `POST` | `/config/difficulty` | Ubah tingkat kesulitan PoW |
-| `GET` | `/audit/anomalies` | Daftar transaksi berstatus `ANOMALY_PRICE` atau `DISCREPANCY` |
-| `POST` | `/audit/verify-doc` | Bandingkan SHA-256 dokumen off-chain terhadap `doc_hash` pada `tx_id` |
-| `GET` | `/explorer` | Halaman Web Explorer read-only |
+# Laptop B
+python -m network.node_server --node-id NODE-AUDITOR --host 0.0.0.0 --port 5002 \
+  --self-url http://192.168.1.15:5002 --peers http://192.168.1.10:5001
+```

@@ -89,7 +89,16 @@
         c.chain.slice().reverse().map(b => {
           const txList = b.transactions.length === 0
             ? "<em>Genesis / Kosong</em>"
-            : b.transactions.map(t => `<div><code>${t.tx_id}</code> [${t.tx_type}] ${t.item_name} (${t.quantity} ${t.unit} @ Rp${Number(t.unit_price).toLocaleString("id-ID")}) ${badgeFlag(t.status_flag)}</div>`).join("");
+            : b.transactions.map(t => {
+                if (t.tx_type === "CONTRACT_DEPLOY") {
+                  return `<div><code>${t.tx_id}</code> [CONTRACT_DEPLOY] <strong>${t.contract_name}</strong> @ <code>${t.contract_address}</code></div>`;
+                }
+                if (t.tx_type === "CONTRACT_CALL") {
+                  const a = t.args || {};
+                  return `<div><code>${t.tx_id}</code> [CONTRACT_CALL] <strong>${t.function}</strong>(${a.batch_id || ""}) ${badgeFlag(t.status_flag)}</div>`;
+                }
+                return `<div><code>${t.tx_id}</code> [${t.tx_type}] ${t.item_name} (${t.quantity} ${t.unit} @ Rp${Number(t.unit_price).toLocaleString("id-ID")}) ${badgeFlag(t.status_flag)}</div>`;
+              }).join("");
           return `<tr>
             <td><strong>#${b.index}</strong></td>
             <td>${b.metadata.validator_node}<br/><small>diff=${b.metadata.difficulty}</small></td>

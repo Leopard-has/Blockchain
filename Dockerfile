@@ -7,6 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-EXPOSE 5001 5002 5003
+EXPOSE 5000 5001 5002 5003
 
 CMD ["python", "-m", "network.node_server"]

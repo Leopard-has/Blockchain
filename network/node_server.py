@@ -176,6 +176,7 @@ def buat_app(
                 return jsonify({"success": False, "message": "rantai berubah saat mining"}), 409
             bc.chain.append(blok)
             bc.mempool.clear_mined([t["tx_id"] for t in blok["transactions"]])
+            bc._sinkronkan_contract_state()
             bc._simpan_jika_aktif()
 
         log_node(
@@ -269,7 +270,11 @@ def buat_app(
                 return jsonify({"message": "index blok tidak valid"}), 400
             blok = bc.chain[idx]
             if blok["transactions"]:
-                blok["transactions"][0][field] = nilai_baru
+                tx0 = blok["transactions"][0]
+                if tx0.get("tx_type") == "CONTRACT_CALL" and isinstance(tx0.get("args"), dict):
+                    tx0["args"][field] = nilai_baru
+                else:
+                    tx0[field] = nilai_baru
             else:
                 blok["metadata"]["validator_node"] = "TAMPERED-NODE"
         log_node(
@@ -277,6 +282,86 @@ def buat_app(
             f"[CP9] DEBUG TAMPER: blok #{idx} transaksi[0]['{field}'] diubah menjadi {nilai_baru}",
         )
         return jsonify({"tampered": True, "index": idx, "field": field, "value": nilai_baru}), 200
+
+    # ---- endpoint Smart Contract Mock-Up (CP3 / Praktikum 3 & Final Project) ----
+    @app.route("/contracts/deploy", methods=["POST"])
+    def deploy_contract():
+        data = request.get_json(silent=True) or {}
+        tx = data.get("transaction", data)
+        broadcast = bool(data.get("broadcast", False))
+        ok, alasan, hasil = bc.tambah_transaksi(tx)
+        if not ok:
+            log_node(bc.node_id, f"[SC] DEPLOY CONTRACT DITOLAK: {alasan}")
+            return jsonify({"accepted": False, "message": alasan}), 400
+        log_node(
+            bc.node_id,
+            f"[SC] CONTRACT DEPLOY DITERIMA addr={hasil['contract_address']} "
+            f"tx={hasil['tx_id']} | pool={bc.mempool.count()}",
+        )
+        if broadcast and bc.peers:
+            broadcast_transaksi_ke_peers(bc.peers, hasil)
+        return jsonify(
+            {
+                "accepted": True,
+                "message": alasan,
+                "contract_address": hasil["contract_address"],
+                "transaction": hasil,
+                "pool_size": bc.mempool.count(),
+            }
+        ), 201
+
+    @app.route("/contracts/call", methods=["POST"])
+    def call_contract():
+        data = request.get_json(silent=True) or {}
+        tx = data.get("transaction", data)
+        broadcast = bool(data.get("broadcast", False))
+        ok, alasan, hasil = bc.tambah_transaksi(tx)
+        if not ok:
+            log_node(bc.node_id, f"[SC] EKSEKUSI CONTRACT DITOLAK: {alasan}")
+            return jsonify({"accepted": False, "message": alasan}), 400
+        log_node(
+            bc.node_id,
+            f"[SC] CONTRACT CALL DITERIMA {hasil['function']}() addr={hasil['contract_address']} "
+            f"flag={hasil['status_flag']} | pool={bc.mempool.count()}",
+        )
+        if broadcast and bc.peers:
+            broadcast_transaksi_ke_peers(bc.peers, hasil)
+        return jsonify(
+            {
+                "accepted": True,
+                "message": alasan,
+                "transaction": hasil,
+                "pool_size": bc.mempool.count(),
+            }
+        ), 201
+
+    @app.route("/contracts", methods=["GET"])
+    def list_contracts():
+        with bc.lock:
+            bc._sinkronkan_contract_state()
+            daftar = [c.get_summary() for c in bc.contract_engine.contracts.values()]
+        return jsonify({"count": len(daftar), "contracts": daftar}), 200
+
+    @app.route("/contracts/<address>/state", methods=["GET"])
+    def get_contract_state(address):
+        include_deleted = request.args.get("include_deleted", "false").lower() in ("1", "true", "yes")
+        batch_id = request.args.get("batch_id")
+        with bc.lock:
+            bc._sinkronkan_contract_state()
+            contract = bc.contract_engine.contracts.get(address)
+            if contract is None:
+                return jsonify({"message": f"contract '{address}' tidak ditemukan"}), 404
+            if batch_id:
+                item = contract.get_pengadaan(batch_id)
+                if item is None:
+                    return jsonify({"message": f"batch '{batch_id}' tidak ditemukan"}), 404
+                return jsonify({"contract_address": address, **item}), 200
+            return jsonify(
+                {
+                    "summary": contract.get_summary(),
+                    "records": contract.list_pengadaan(include_deleted=include_deleted),
+                }
+            ), 200
 
     @app.route("/nodes/register", methods=["POST"])
     def register_nodes():
