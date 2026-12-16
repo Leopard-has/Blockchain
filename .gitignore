@@ -9,6 +9,8 @@ storage/offchain_replicas/
 *.db
 *.log
 
-# File rujukan lokal (tidak ikut di-commit)
+# File rujukan, bukti lokal & bahan ajar (tidak ikut di-commit ke main)
 blockchain-laporan-masyarakat-main/
 spesifikasi_instruksi_agent_proyek_blockchain_mbg_branch_cp1_cp2.md
+docs/evidence/
+docs/bahan_ajar/
