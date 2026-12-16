@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Tambah' if mode == 'create' else 'Update' }} Pengadaan MBG{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>
+    {% if mode == 'create' %}
+      Tambah Pengadaan Bahan Pangan MBG (Create -> Smart Contract -> Block)
+    {% else %}
+      Update Pengadaan <code>{{ record.batch_id }}</code> (Blok Baru, Nilai Lama Tetap di Rantai)
+    {% endif %}
+  </h2>
+
+  <p style="font-size:13px; color:#4b5563;">
+    <strong>Aturan Bisnis Smart Contract:</strong>
+    Komoditas wajib terdaftar di acuan HET; harga &gt; +15% HET diberi flag <code>ANOMALY_PRICE</code>;
+    harga &gt; <strong>+50% HET DITOLAK keras oleh contract</strong> dan tidak menghasilkan blok.
+    Data berstatus <code>DELETED</code> juga ditolak jika dicoba diubah.
+  </p>
+
+  <form method="post">
+    {% if mode == 'create' %}
+      <label for="batch_id">Batch ID</label>
+      <input id="batch_id" name="batch_id" required placeholder="mis. BATCH-PALU-101" value="{{ record.batch_id or '' }}" />
+
+      <label for="item_name">Komoditas Pangan MBG (Acuan HET)</label>
+      <select id="item_name" name="item_name" required>
+        {% for nama, info in het_table.items() %}
+          <option value="{{ nama }}" {% if record.item_name == nama %}selected{% endif %}>
+            {{ nama }} (HET Rp{{ "{:,.0f}".format(info.het_price) }}/{{ info.unit }}, maks contract Rp{{ "{:,.0f}".format(info.het_price * 1.5) }})
+          </option>
+        {% endfor %}
+      </select>
+    {% else %}
+      <p><strong>Komoditas:</strong> {{ record.item_name }} ({{ record.unit }})</p>
+    {% endif %}
+
+    <label for="sppg_id">Kode SPPG Penerima</label>
+    <input id="sppg_id" name="sppg_id" required placeholder="mis. SPPG-01-PALU" value="{{ record.sppg_id or 'SPPG-01-PALU' }}" />
+
+    <label for="quantity">Kuantitas Kirim</label>
+    <input id="quantity" name="quantity" type="number" step="0.1" required value="{{ record.quantity or 100 }}" />
+
+    <label for="unit_price">Harga Satuan (Rp)</label>
+    <input id="unit_price" name="unit_price" type="number" step="100" required value="{{ record.unit_price or 13500 }}" />
+
+    {% if mode == 'edit' %}
+      <label for="received_qty">Kuantitas Aktual Diterima SPPG (opsional, untuk cek selisih DISCREPANCY)</label>
+      <input id="received_qty" name="received_qty" type="number" step="0.1" placeholder="mis. 92" value="{{ record.received_qty if record.received_qty is not none else '' }}" />
+    {% endif %}
+
+    <label for="notes">Catatan / Nomor Surat Jalan</label>
+    <textarea id="notes" name="notes" rows="2">{{ record.notes or '' }}</textarea>
+
+    <div class="actions" style="margin-top:16px;">
+      <button class="btn" type="submit">
+        {% if mode == 'create' %}Kirim ke Smart Contract &amp; Mine Blok{% else %}Simpan Update ke Blok Baru{% endif %}
+      </button>
+      <a class="btn btn-gray" href="{{ url_for('index') }}">Batal</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

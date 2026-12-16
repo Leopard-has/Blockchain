@@ -1,0 +1,9 @@
+SURAT JALAN & TIMBANGAN PENGIRIMAN PROGRAM MBG
+Nomor Batch  : BATCH-PALU-001
+Pemasok      : CV Pangan Sejahtera Palu (SUPPLIER)
+Tujuan       : SPPG-01-PALU
+Komoditas    : Beras Medium
+Jumlah Kirim : 100.0 kg
+Harga Satuan : Rp13.500 / kg
+Tanggal      : 2026-09-20 07:30 WITA
+Catatan      : Beras telah ditimbang di gudang pemasok dan disegel.

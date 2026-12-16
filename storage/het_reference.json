@@ -1,0 +1,32 @@
+{
+  "Beras Medium": {
+    "het_price": 13500,
+    "unit": "kg",
+    "max_tolerance_percent": 15
+  },
+  "Telur Ayam Ras": {
+    "het_price": 29000,
+    "unit": "kg",
+    "max_tolerance_percent": 15
+  },
+  "Daging Ayam Ras": {
+    "het_price": 38000,
+    "unit": "kg",
+    "max_tolerance_percent": 15
+  },
+  "Minyak Goreng Kemasan": {
+    "het_price": 17500,
+    "unit": "liter",
+    "max_tolerance_percent": 15
+  },
+  "Susu UHT": {
+    "het_price": 6000,
+    "unit": "kotak",
+    "max_tolerance_percent": 15
+  },
+  "Sayur Bayam/Wortel": {
+    "het_price": 12000,
+    "unit": "kg",
+    "max_tolerance_percent": 15
+  }
+}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Detail & Riwayat {{ record.batch_id }}{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>Kondisi Terkini: <code>{{ record.batch_id }}</code></h2>
+  <table>
+    <tr><th style="width:200px;">Status</th><td><span class="badge {{ 'ok' if record.status == 'ACTIVE' else 'muted' }}">{{ record.status }}</span></td></tr>
+    <tr><th>Komoditas</th><td>{{ record.item_name }}</td></tr>
+    <tr><th>SPPG Tujuan</th><td>{{ record.sppg_id }}</td></tr>
+    <tr><th>Qty Kirim / Terima</th><td>{{ record.quantity }} {{ record.unit }} / {{ record.received_qty if record.received_qty is not none else '-' }}</td></tr>
+    <tr><th>Harga Satuan</th><td>Rp{{ "{:,.0f}".format(record.unit_price) }}</td></tr>
+    <tr><th>Status Flag Audit</th><td><code>{{ record.status_flag }}</code></td></tr>
+    <tr><th>Blok Terakhir</th><td><strong>Blok #{{ record.last_block_index }}</strong> (tx: <code>{{ record.last_tx_id }}</code>)</td></tr>
+    <tr><th>Doc Hash</th><td><code>{{ record.doc_hash }}</code></td></tr>
+    <tr><th>Catatan</th><td>{{ record.notes or '-' }}</td></tr>
+  </table>
+  <div class="actions" style="margin-top:14px;">
+    {% if record.status == 'ACTIVE' %}
+      <a class="btn btn-amber" href="{{ url_for('edit_page', batch_id=record.batch_id) }}">Update Data</a>
+    {% endif %}
+    <a class="btn btn-gray" href="{{ url_for('index') }}">Kembali ke Daftar</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Riwayat Perubahan On-Chain (Ditelusuri dari Rantai Blockchain — CP #3, #4, #5)</h2>
+  {% if history %}
+    <table>
+      <tr>
+        <th>Blok</th>
+        <th>Aksi</th>
+        <th>Waktu</th>
+        <th>Nilai Lama</th>
+        <th>Nilai Baru</th>
+        <th>Flag &amp; TX ID</th>
+      </tr>
+      {% for h in history %}
+      <tr>
+        <td><strong>#{{ h.block_index }}</strong></td>
+        <td><strong>{{ h.action }}</strong></td>
+        <td>{{ h.timestamp | waktu }}</td>
+        <td>
+          {% if h.old_value %}
+            Qty: {{ h.old_value.quantity }} | Terima: {{ h.old_value.received_qty if h.old_value.received_qty is not none else '-' }}<br/>
+            Harga: Rp{{ "{:,.0f}".format(h.old_value.unit_price) }} | Status: {{ h.old_value.status }}
+          {% else %}
+            <em>(Data baru)</em>
+          {% endif %}
+        </td>
+        <td>
+          Qty: {{ h.new_value.quantity }} | Terima: {{ h.new_value.received_qty if h.new_value.received_qty is not none else '-' }}<br/>
+          Harga: Rp{{ "{:,.0f}".format(h.new_value.unit_price) }} | Status: {{ h.new_value.status }}
+        </td>
+        <td>
+          <code>{{ h.status_flag }}</code><br/>
+          <small><code>{{ h.tx_id }}</code></small>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>Riwayat perubahan tidak ditemukan di rantai.</p>
+  {% endif %}
+</div>
+
+{% endblock %}

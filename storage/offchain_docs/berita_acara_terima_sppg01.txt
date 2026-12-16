@@ -1,0 +1,7 @@
+BERITA ACARA PENERIMAAN BARANG PROGRAM MBG
+Batch         : BATCH-PALU-001
+Penerima      : SPPG-01-PALU
+Komoditas     : Beras Medium
+Kuantitas     : 92.0 kg (Selisih -8.0 kg dari surat jalan 100.0 kg)
+Bukti Foto    : timbangan_sppg01_92kg.jpg [terverifikasi]
+Keterangan    : 1 karung bocor saat pengiriman.

@@ -1,0 +1,8 @@
+SURAT JALAN PENGIRIMAN PROGRAM MBG
+Batch        : BATCH-PALU-001
+Pemasok      : SUPPLIER-PALU (CV Pangan Sejahtera)
+Tujuan       : SPPG-01-PALU
+Komoditas    : Beras Medium
+Kuantitas    : 100.0 kg
+Harga Satuan : Rp13.500 / kg (Sesuai HET)
+Bukti Foto   : timbangan_beras_100kg.jpg [terverifikasi]

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Integritas, Replay SQLite & Jaringan Node{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>1. Validasi Rantai Blockchain (CP #8 &amp; CP #9)</h2>
+  <p>
+    Status Node Utama (<code>{{ primary_node }}</code>):
+    {% if validasi.valid %}
+      <span class="badge ok">CHAIN VALID</span> — {{ validasi.alasan }} ({{ validasi.detail }})
+    {% else %}
+      <span class="badge err">CHAIN TIDAK VALID — BLOK RUSAK #{{ validasi.index_rusak }}</span><br/>
+      <strong>Alasan:</strong> {{ validasi.alasan }} {{ validasi.detail or '' }}
+    {% endif %}
+  </p>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('integrity_page') }}">Verifikasi Ulang Chain (CP #8)</a>
+    <form class="inline" method="post" action="{{ url_for('integrity_tamper') }}">
+      <input type="hidden" name="index" value="1" />
+      <button class="btn btn-red" type="submit">Simulasi Tamper Blok #1 (CP #9)</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Membangun Ulang State SQLite dari Chain / Replay (CP #10)</h2>
+  <p>
+    Isi SQLite saat ini: <strong>{{ db_active_count }}</strong> aktif, <strong>{{ db_deleted_count }}</strong> soft-deleted.
+    Prinsip sistem: <em>basis data boleh dihapus dan dibangun ulang 100% dari rantai blok.</em>
+  </p>
+  <div class="actions">
+    <form class="inline" method="post" action="{{ url_for('integrity_clear_db') }}">
+      <button class="btn btn-amber" type="submit">1) Kosongkan SQLite (Simulasi DB Hilang)</button>
+    </form>
+    <form class="inline" method="post" action="{{ url_for('integrity_rebuild') }}">
+      <button class="btn btn-green" type="submit">2) Rebuild / Replay State dari Chain (CP #10)</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. Sinkronisasi Multi-Node &amp; Penolakan Blok Tidak Sah (CP #11 &amp; CP #12)</h2>
+  <table>
+    <tr>
+      <th>Node ID</th>
+      <th>URL</th>
+      <th>Status</th>
+      <th>Panjang Chain</th>
+      <th>Valid?</th>
+      <th>Genesis Hash (16 hex)</th>
+      <th>Tip Hash (16 hex)</th>
+    </tr>
+    {% for n in status_nodes %}
+    <tr>
+      <td><strong>{{ n.node_id }}</strong></td>
+      <td><code>{{ n.url }}</code></td>
+      <td>{% if n.online %}<span class="badge ok">ONLINE</span>{% else %}<span class="badge err">OFFLINE</span>{% endif %}</td>
+      <td>{{ n.chain_length }} blok</td>
+      <td>{% if n.valid %}<span class="badge ok">VALID</span>{% else %}<span class="badge err">RUSAK</span>{% endif %}</td>
+      <td><code>{{ n.genesis_hash[:16] }}...</code></td>
+      <td><code>{{ n.tip_hash[:16] }}...</code></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="actions" style="margin-top:14px;">
+    <form class="inline" method="post" action="{{ url_for('integrity_resolve') }}">
+      <button class="btn btn-green" type="submit">Jalankan /nodes/resolve Semua Node (CP #11)</button>
+    </form>
+    <form class="inline" method="post" action="{{ url_for('integrity_test_invalid_block') }}">
+      <button class="btn btn-red" type="submit">Uji Kirim Blok Non-PoW (CP #12)</button>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

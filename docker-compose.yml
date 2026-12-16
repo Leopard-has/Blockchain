@@ -1,0 +1,75 @@
+services:
+  node-bgn:
+    build: .
+    container_name: mbg-node-bgn
+    environment:
+      NODE_ID: NODE-BGN
+      NODE_HOST: 0.0.0.0
+      NODE_PORT: 5001
+      SELF_URL: http://node-bgn:5001
+      DIFFICULTY: 4
+      PEERS: http://node-auditor:5002,http://node-daerah:5003
+    ports:
+      - "5001:5001"
+    networks:
+      - mbg-net
+
+  node-auditor:
+    build: .
+    container_name: mbg-node-auditor
+    environment:
+      NODE_ID: NODE-AUDITOR
+      NODE_HOST: 0.0.0.0
+      NODE_PORT: 5002
+      SELF_URL: http://node-auditor:5002
+      DIFFICULTY: 4
+      PEERS: http://node-bgn:5001,http://node-daerah:5003
+    ports:
+      - "5002:5002"
+    networks:
+      - mbg-net
+
+  node-daerah:
+    build: .
+    container_name: mbg-node-daerah
+    environment:
+      NODE_ID: NODE-DAERAH
+      NODE_HOST: 0.0.0.0
+      NODE_PORT: 5003
+      SELF_URL: http://node-daerah:5003
+      DIFFICULTY: 4
+      PEERS: http://node-bgn:5001,http://node-auditor:5002
+    ports:
+      - "5003:5003"
+    networks:
+      - mbg-net
+
+  webapp:
+    build: .
+    container_name: mbg-webapp
+    command:
+      [
+        "python",
+        "-m",
+        "webapp.app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5000",
+        "--node",
+        "http://node-bgn:5001",
+        "--peers",
+        "http://node-auditor:5002,http://node-daerah:5003"
+      ]
+    depends_on:
+      - node-bgn
+      - node-auditor
+      - node-daerah
+    ports:
+      - "5000:5000"
+    networks:
+      - mbg-net
+
+networks:
+  mbg-net:
+    driver: bridge
